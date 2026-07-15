@@ -1,0 +1,346 @@
+{
+  "name": "Missed Call Text-Back System (GHL + n8n)",
+  "meta": {
+    "description": "Instant text-back automation for missed inbound calls: detects missed call -> branches on business hours -> sends contextual SMS with booking link -> creates callback task -> follow-up sequence at 2hr and 24hr if unresponsive. Portfolio demo — all credentials, phone numbers, and account IDs below are placeholders.",
+    "instanceId": "PORTFOLIO-DEMO-MISSED-CALL-TEXTBACK"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ghl-missed-call-webhook",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-1-webhook-trigger",
+      "name": "1. Missed Call Detected (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 320],
+      "notes": "In GHL: trigger via Workflow 'Call Status = Missed/No Answer' event, forwarded to this webhook."
+    },
+    {
+      "parameters": {
+        "functionCode": "// Normalize incoming missed-call payload from GHL\nconst call = items[0].json;\nreturn [{\n  json: {\n    contact_id: call.contact_id || 'DEMO-CONTACT-ID',\n    phone: call.phone || '+1XXXXXXXXXX',\n    call_time: call.call_time || new Date().toISOString(),\n    direction: call.direction || 'inbound'\n  }\n}];"
+      },
+      "id": "node-2-normalize-data",
+      "name": "2. Normalize Call Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [460, 320]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://services.leadconnectorhq.com/locations/={{$json.location_id}}/businessHours",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "node-3-check-hours",
+      "name": "3. Check Business Hours (GHL API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [680, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.is_within_business_hours}}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "node-4-if-business-hours",
+      "name": "4. IF Within Business Hours",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [900, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/conversations/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "type", "value": "SMS" },
+            { "name": "contactId", "value": "={{$json.contact_id}}" },
+            { "name": "message", "value": "Hi, sorry we missed your call! This is [Business Name]. Text us back or book a time here: [BOOKING_CALENDAR_LINK]" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-5a-sms-business-hours",
+      "name": "5a. Send SMS — Business Hours Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1140, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/tasks/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "contactId", "value": "={{$json.contact_id}}" },
+            { "name": "title", "value": "Callback needed — missed call from {{$json.phone}}" },
+            { "name": "assignedTo", "value": "DEMO-REP-USER-ID" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-6a-create-task",
+      "name": "6a. Create Callback Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1360, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/contacts/={{$json.contact_id}}/tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "tags", "value": "missed-call-lead" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-7a-tag-business-hours",
+      "name": "7a. Tag: missed-call-lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1580, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/conversations/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "type", "value": "SMS" },
+            { "name": "contactId", "value": "={{$json.contact_id}}" },
+            { "name": "message", "value": "Thanks for calling [Business Name]! We're currently closed but will get back to you first thing tomorrow. Want to book a time now? [BOOKING_CALENDAR_LINK]" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-5b-sms-after-hours",
+      "name": "5b. Send SMS — After-Hours Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1140, 440]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/contacts/={{$json.contact_id}}/tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "tags", "value": "missed-call-after-hours" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-6b-tag-after-hours",
+      "name": "6b. Tag: missed-call-after-hours",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1360, 440]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/notifications/internal",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "userId", "value": "DEMO-REP-USER-ID" },
+            { "name": "message", "value": "Missed call from {{$json.phone}} — auto text-back sent." }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-8-internal-notification",
+      "name": "8. Send Internal Notification to Rep",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1800, 320]
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "hours"
+      },
+      "id": "node-9-wait-2hr",
+      "name": "9. Wait 2 Hours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [2020, 320]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://services.leadconnectorhq.com/contacts/={{$json.contact_id}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "node-10-check-booked",
+      "name": "10. Check If Booked (GHL API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [2240, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.opportunity_stage}}",
+              "operation": "notEqual",
+              "value2": "Booked"
+            }
+          ]
+        }
+      },
+      "id": "node-11-if-not-booked",
+      "name": "11. IF Not Yet Booked",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [2460, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/conversations/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "type", "value": "SMS" },
+            { "name": "contactId", "value": "={{$json.contact_id}}" },
+            { "name": "message", "value": "Still there? Here's that booking link again: [BOOKING_CALENDAR_LINK]" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-12-followup-sms",
+      "name": "12. Follow-up SMS (2nd Touch)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [2680, 220]
+    },
+    {
+      "parameters": {
+        "amount": 24,
+        "unit": "hours"
+      },
+      "id": "node-13-wait-24hr",
+      "name": "13. Wait 24 Hours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [2900, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/contacts/={{$json.contact_id}}/tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "tags", "value": "move-to-nurture-sequence" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-14-move-to-nurture",
+      "name": "14. Tag: Move to Nurture (if still unresponsive)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [3120, 220],
+      "notes": "Hands off to Project #5 (Multi-Channel Nurture Funnel) workflow in GHL."
+    }
+  ],
+  "connections": {
+    "1. Missed Call Detected (Webhook)": {
+      "main": [[{ "node": "2. Normalize Call Data", "type": "main", "index": 0 }]]
+    },
+    "2. Normalize Call Data": {
+      "main": [[{ "node": "3. Check Business Hours (GHL API)", "type": "main", "index": 0 }]]
+    },
+    "3. Check Business Hours (GHL API)": {
+      "main": [[{ "node": "4. IF Within Business Hours", "type": "main", "index": 0 }]]
+    },
+    "4. IF Within Business Hours": {
+      "main": [
+        [{ "node": "5a. Send SMS — Business Hours Message", "type": "main", "index": 0 }],
+        [{ "node": "5b. Send SMS — After-Hours Message", "type": "main", "index": 0 }]
+      ]
+    },
+    "5a. Send SMS — Business Hours Message": {
+      "main": [[{ "node": "6a. Create Callback Task", "type": "main", "index": 0 }]]
+    },
+    "6a. Create Callback Task": {
+      "main": [[{ "node": "7a. Tag: missed-call-lead", "type": "main", "index": 0 }]]
+    },
+    "7a. Tag: missed-call-lead": {
+      "main": [[{ "node": "8. Send Internal Notification to Rep", "type": "main", "index": 0 }]]
+    },
+    "5b. Send SMS — After-Hours Message": {
+      "main": [[{ "node": "6b. Tag: missed-call-after-hours", "type": "main", "index": 0 }]]
+    },
+    "6b. Tag: missed-call-after-hours": {
+      "main": [[{ "node": "8. Send Internal Notification to Rep", "type": "main", "index": 0 }]]
+    },
+    "8. Send Internal Notification to Rep": {
+      "main": [[{ "node": "9. Wait 2 Hours", "type": "main", "index": 0 }]]
+    },
+    "9. Wait 2 Hours": {
+      "main": [[{ "node": "10. Check If Booked (GHL API)", "type": "main", "index": 0 }]]
+    },
+    "10. Check If Booked (GHL API)": {
+      "main": [[{ "node": "11. IF Not Yet Booked", "type": "main", "index": 0 }]]
+    },
+    "11. IF Not Yet Booked": {
+      "main": [
+        [{ "node": "12. Follow-up SMS (2nd Touch)", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "12. Follow-up SMS (2nd Touch)": {
+      "main": [[{ "node": "13. Wait 24 Hours", "type": "main", "index": 0 }]]
+    },
+    "13. Wait 24 Hours": {
+      "main": [[{ "node": "14. Tag: Move to Nurture (if still unresponsive)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": ["portfolio-demo", "ghl", "missed-call-text-back", "lead-automation"]
+}

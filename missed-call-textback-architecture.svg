@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1000" viewBox="0 0 1200 1000" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4B5563"/>
+    </marker>
+    <style>
+      .trigger { fill: #EEF2FF; stroke: #4F46E5; stroke-width:2; }
+      .action { fill: #ECFDF5; stroke: #059669; stroke-width:2; }
+      .wait { fill: #FFF7ED; stroke: #EA580C; stroke-width:2; }
+      .decision { fill: #FEF2F2; stroke: #DC2626; stroke-width:2; }
+      .end { fill: #F3F4F6; stroke: #6B7280; stroke-width:2; }
+      .label { font-size: 13px; fill: #111827; font-weight: 600; }
+      .sublabel { font-size: 10.5px; fill: #4B5563; }
+      .arrow { stroke: #4B5563; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1200" height="1000" fill="#FFFFFF"/>
+  <text x="600" y="35" text-anchor="middle" font-size="22" font-weight="700" fill="#111827">Missed Call Text-Back — GHL + n8n Architecture</text>
+
+  <!-- Trigger -->
+  <rect class="trigger" x="450" y="65" width="300" height="50" rx="10"/>
+  <text class="label" x="600" y="95" text-anchor="middle">Missed Call Detected</text>
+
+  <path class="arrow" d="M600,115 L600,145"/>
+
+  <rect class="action" x="450" y="145" width="300" height="45" rx="10"/>
+  <text class="label" x="600" y="172" text-anchor="middle">Normalize Call Data</text>
+
+  <path class="arrow" d="M600,190 L600,220"/>
+
+  <rect class="action" x="450" y="220" width="300" height="45" rx="10"/>
+  <text class="label" x="600" y="247" text-anchor="middle">Check Business Hours</text>
+
+  <path class="arrow" d="M600,265 L600,295"/>
+
+  <!-- Decision -->
+  <polygon points="600,295 720,335 600,375 480,335" class="decision"/>
+  <text class="label" x="600" y="330" text-anchor="middle">Within</text>
+  <text class="label" x="600" y="346" text-anchor="middle">Business Hours?</text>
+
+  <!-- Branch A: business hours -->
+  <line class="arrow" x1="480" y1="335" x2="260" y2="335" stroke="#4B5563" stroke-width="2"/>
+  <text class="sublabel" x="370" y="325" text-anchor="middle">Yes</text>
+
+  <rect class="action" x="80" y="365" width="360" height="55" rx="10"/>
+  <text class="label" x="260" y="390" text-anchor="middle">Send SMS — Business Hours</text>
+  <text class="sublabel" x="260" y="408" text-anchor="middle">"Sorry we missed you! Book here..."</text>
+
+  <path class="arrow" d="M260,420 L260,450"/>
+  <rect class="action" x="80" y="450" width="360" height="45" rx="10"/>
+  <text class="label" x="260" y="477" text-anchor="middle">Create Callback Task → Rep</text>
+
+  <path class="arrow" d="M260,495 L260,525"/>
+  <rect class="action" x="80" y="525" width="360" height="45" rx="10"/>
+  <text class="label" x="260" y="552" text-anchor="middle">Tag: missed-call-lead</text>
+
+  <!-- Branch B: after hours -->
+  <line class="arrow" x1="720" y1="335" x2="940" y2="335" stroke="#4B5563" stroke-width="2"/>
+  <text class="sublabel" x="830" y="325" text-anchor="middle">No</text>
+
+  <rect class="action" x="760" y="365" width="360" height="55" rx="10"/>
+  <text class="label" x="940" y="390" text-anchor="middle">Send SMS — After-Hours</text>
+  <text class="sublabel" x="940" y="408" text-anchor="middle">"We're closed, book a time now..."</text>
+
+  <path class="arrow" d="M940,420 L940,450"/>
+  <rect class="action" x="760" y="450" width="360" height="45" rx="10"/>
+  <text class="label" x="940" y="477" text-anchor="middle">Tag: missed-call-after-hours</text>
+
+  <!-- Converge -->
+  <line class="arrow" x1="260" y1="570" x2="260" y2="615" stroke="#4B5563" stroke-width="2"/>
+  <line class="arrow" x1="940" y1="495" x2="940" y2="615" stroke="#4B5563" stroke-width="2"/>
+  <line class="arrow" x1="260" y1="615" x2="600" y2="615" stroke="#4B5563" stroke-width="2"/>
+  <line class="arrow" x1="940" y1="615" x2="600" y2="615" stroke="#4B5563" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect class="action" x="450" y="615" width="300" height="50" rx="10"/>
+  <text class="label" x="600" y="645" text-anchor="middle">Send Internal Notification to Rep</text>
+
+  <path class="arrow" d="M600,665 L600,695"/>
+
+  <rect class="wait" x="450" y="695" width="300" height="45" rx="10"/>
+  <text class="label" x="600" y="722" text-anchor="middle">Wait 2 Hours</text>
+
+  <path class="arrow" d="M600,740 L600,770"/>
+
+  <rect class="action" x="450" y="770" width="300" height="45" rx="10"/>
+  <text class="label" x="600" y="797" text-anchor="middle">Check If Booked</text>
+
+  <path class="arrow" d="M600,815 L600,845"/>
+
+  <polygon points="600,845 720,885 600,925 480,885" class="decision"/>
+  <text class="label" x="600" y="880" text-anchor="middle">Booked?</text>
+
+  <line class="arrow" x1="720" y1="885" x2="1080" y2="885" stroke="#4B5563" stroke-width="2" marker-end="url(#arrow)"/>
+  <text class="sublabel" x="900" y="875" text-anchor="middle">No</text>
+  <rect class="wait" x="900" y="860" width="180" height="50" rx="10"/>
+  <text class="label" x="990" y="882" text-anchor="middle" font-size="12">Follow-up SMS</text>
+  <text class="sublabel" x="990" y="898" text-anchor="middle">→ Wait 24h → Nurture</text>
+
+  <line class="arrow" x1="480" y1="885" x2="260" y2="885" stroke="#4B5563" stroke-width="2" marker-end="url(#arrow)"/>
+  <text class="sublabel" x="370" y="875" text-anchor="middle">Yes</text>
+  <rect class="end" x="80" y="860" width="180" height="50" rx="10"/>
+  <text class="label" x="170" y="882" text-anchor="middle" font-size="12">Booked ✅</text>
+  <text class="sublabel" x="170" y="898" text-anchor="middle">End of sequence</text>
+
+  <!-- Legend -->
+  <rect x="80" y="950" width="16" height="16" class="trigger"/>
+  <text x="102" y="963" class="sublabel">Trigger</text>
+  <rect x="180" y="950" width="16" height="16" class="action"/>
+  <text x="202" y="963" class="sublabel">Action</text>
+  <rect x="270" y="950" width="16" height="16" class="wait"/>
+  <text x="292" y="963" class="sublabel">Wait/Delay</text>
+  <rect x="380" y="950" width="16" height="16" class="decision"/>
+  <text x="402" y="963" class="sublabel">Decision</text>
+  <rect x="470" y="950" width="16" height="16" class="end"/>
+  <text x="492" y="963" class="sublabel">Outcome</text>
+</svg>
